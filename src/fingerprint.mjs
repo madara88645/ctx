@@ -102,14 +102,33 @@ export function snapshotDir(rootAbs) {
   };
 }
 
+// The walk sorts each directory separately. NUL sorts before every valid
+// filename character, so "a/z" precedes "a.txt" just as it does in walk().
+function walkKey(key) {
+  return key.replaceAll('/', '\0');
+}
+
+// Derive the last visited file even for saved snapshots whose keys were
+// sorted after traversal. Older stores may lack the truncation flag.
+function capBoundary(keys, truncated = keys.length === FILE_CAP) {
+  if (!truncated) return null;
+  let last = '';
+  for (const key of keys) {
+    const order = walkKey(key);
+    if (order > last) last = order;
+  }
+  return last;
+}
+
 /**
  * Compares two fingerprint snapshots and returns the added, removed, and modified files.
  *
  * @param {Record<string, string>|null|undefined} oldFiles The old files map.
  * @param {Record<string, string>|null|undefined} newFiles The new files map.
+ * @param {{ oldTruncated?: boolean, newTruncated?: boolean }} [options] Snapshot cap flags.
  * @returns {{ added: string[], removed: string[], modified: string[] }}
  */
-export function diffSnapshots(oldFiles, newFiles) {
+export function diffSnapshots(oldFiles, newFiles, { oldTruncated, newTruncated } = {}) {
   const old = oldFiles == null ? {} : oldFiles;
   const current = newFiles == null ? {} : newFiles;
 
@@ -120,12 +139,15 @@ export function diffSnapshots(oldFiles, newFiles) {
   const oldKeys = Object.keys(old);
   const currentKeys = Object.keys(current);
 
+  const oldBoundary = capBoundary(oldKeys, oldTruncated);
+  const currentBoundary = capBoundary(currentKeys, newTruncated);
+
   const oldKeysSet = new Set(oldKeys);
   const currentKeysSet = new Set(currentKeys);
 
   for (const key of currentKeys) {
     if (!oldKeysSet.has(key)) {
-      added.push(key);
+      if (oldBoundary === null || walkKey(key) <= oldBoundary) added.push(key);
     } else if (current[key] !== old[key]) {
       modified.push(key);
     }
@@ -133,7 +155,7 @@ export function diffSnapshots(oldFiles, newFiles) {
 
   for (const key of oldKeys) {
     if (!currentKeysSet.has(key)) {
-      removed.push(key);
+      if (currentBoundary === null || walkKey(key) <= currentBoundary) removed.push(key);
     }
   }
 

@@ -240,3 +240,25 @@ test('a snapshot over the file cap says so on save and on resume', () => {
     );
   });
 });
+
+test('resume ignores files that enter or leave a capped snapshot when earlier files change', () => {
+  withTempEnv((_, dir) => {
+    for (let i = 0; i < FILE_CAP; i++) {
+      fs.writeFileSync(path.join(dir, 'z' + String(i).padStart(5, '0')), 'x');
+    }
+    cmdSave(dir, ['big project'], NOW);
+
+    fs.unlinkSync(path.join(dir, 'file1.txt'));
+    fs.writeFileSync(path.join(dir, 'file2.txt'), 'changed');
+    const removed = cmdResume(dir, NOW).text;
+    assert.match(removed, /Removed \(1\): file1\.txt/);
+    assert.match(removed, /Modified \(1\): file2\.txt/);
+    assert.doesNotMatch(removed, /Added/);
+
+    cmdSave(dir, ['after deletion'], NOW);
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'x');
+    const added = cmdResume(dir, NOW).text;
+    assert.match(added, /Added \(1\): a\.txt/);
+    assert.doesNotMatch(added, /Removed/);
+  });
+});
