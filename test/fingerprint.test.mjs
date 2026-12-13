@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { snapshotDir, diffSnapshots } from '../src/fingerprint.mjs';
+import { snapshotDir, diffSnapshots, FILE_CAP } from '../src/fingerprint.mjs';
 
 test('fingerprint - snapshotDir walks files and filters ignores', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-test-"));
@@ -160,3 +160,22 @@ test('fingerprint - diffSnapshots null and undefined', () => {
   assert.deepStrictEqual(result, { added: [], removed: [], modified: [] });
 });
 
+
+test('cap coverage uses depth-first entry order, not flat path order or insertion order', () => {
+  // The subtree a/ is walked before a.txt, even though "." sorts before "/".
+  const before = { 'a/z': '1', 'Z': '1' };
+  const after = { 'a.txt': '1', 'a/b': '1', 'a/z': '2' };
+  assert.deepStrictEqual(diffSnapshots(before, after, { oldTruncated: true }), {
+    added: ['a/b'], removed: ['Z'], modified: ['a/z']
+  });
+  assert.deepStrictEqual(diffSnapshots(after, before, { newTruncated: true }), {
+    added: ['Z'], removed: ['a/b'], modified: ['a/z']
+  });
+});
+
+test('a legacy snapshot at the cap is conservative unless known to be complete', () => {
+  const files = Object.fromEntries(Array.from({ length: FILE_CAP }, (_, i) => [String(i), '1']));
+  const next = { ...files, z: '1' };
+  assert.deepStrictEqual(diffSnapshots(files, next).added, []);
+  assert.deepStrictEqual(diffSnapshots(files, next, { oldTruncated: false }).added, ['z']);
+});

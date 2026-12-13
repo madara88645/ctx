@@ -75,7 +75,10 @@ export function cmdResume(cwdAbs, now = Date.now()) {
   }
 
   const snap = snapshotDir(cwdAbs);
-  const diff = diffSnapshots(entry.files, snap.files);
+  const diff = diffSnapshots(entry.files, snap.files, {
+    oldTruncated: entry.truncated,
+    newTruncated: snap.truncated
+  });
 
   const hasAdded = diff.added && diff.added.length > 0;
   const hasModified = diff.modified && diff.modified.length > 0;
