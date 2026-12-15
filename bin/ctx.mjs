@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 
+import { readFileSync } from 'node:fs';
 import { cmdSave, cmdResume, cmdList } from '../src/commands.mjs';
 
 const helpText = `Usage:
   ctx save <note>
   ctx resume
-  ctx list`;
+  ctx list
+  ctx --help, -h
+  ctx --version, -v`;
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -16,9 +19,12 @@ function report(result) {
   process.exitCode = result.ok ? 0 : 1;
 }
 
-if (!command || command === 'help') {
+if (!command || ['help', '--help', '-h'].includes(command)) {
   console.log(helpText);
   process.exit(0);
+} else if (command === '--version' || command === '-v') {
+  const metadata = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  console.log(metadata.version);
 } else if (command === 'save') {
   report(cmdSave(process.cwd(), args.slice(1)));
 } else if (command === 'resume') {
