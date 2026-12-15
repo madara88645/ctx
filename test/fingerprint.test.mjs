@@ -58,12 +58,16 @@ test('fingerprint - skip symbolic links entirely', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-test-"));
   try {
     fs.writeFileSync(path.join(tempDir, 'a.txt'), 'hello');
-    
-    // Create symlink
-    fs.symlinkSync(path.join(tempDir, 'a.txt'), path.join(tempDir, 'link.txt'));
+    const target = path.join(tempDir, 'target');
+    fs.mkdirSync(target);
+    fs.writeFileSync(path.join(target, 'b.txt'), 'world');
+    const link = path.join(tempDir, 'linked');
+    // Junctions exercise the same lstat check without Windows symlink privileges.
+    fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir');
+    assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
 
     const result = snapshotDir(tempDir);
-    assert.deepStrictEqual(Object.keys(result.files), ['a.txt']);
+    assert.deepStrictEqual(Object.keys(result.files).sort(), ['a.txt', 'target/b.txt']);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

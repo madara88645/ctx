@@ -22,8 +22,8 @@ touches your real `~/.ctx` store.
 
 ## Before you open a PR
 
-Make sure the suite is green. CI runs the exact same thing on Linux and macOS across Node 20,
-22, and 24:
+Make sure the suite is green. CI runs the exact same thing on Linux, macOS and Windows across
+Node 20, 22, and 24:
 
 ```bash
 npm test
